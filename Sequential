@@ -1,1 +1,73 @@
+#include <iostream>
+#include <vector>
+#include <chrono>
+#include <cmath>
+using namespace std;
+using namespace chrono;
+
+// Checks whether a number is prime
+bool isPrime(int n) {
+    if (n < 2)
+        return false;
+
+    if (n == 2)
+        return true;
+
+    if (n % 2 == 0)
+        return false;
+
+    for (int i = 3; i <= n / i; i += 2) {
+        if (n % i == 0)
+            return false;
+    }
+
+    return true;
+}
+
+int main() {
+    int start, end;
+
+    cout << "===== SEQUENTIAL PRIME NUMBER FINDER =====\n";
+
+    cout << "Enter starting number: ";
+    cin >> start;
+
+    cout << "Enter ending number: ";
+    cin >> end;
+
+    if (start < 0 || end < start) {
+        cout << "Invalid range!\n";
+        return 1;
+    }
+
+    vector<int> primes;
+
+    auto startTime = high_resolution_clock::now();
+
+    // Check every number sequentially
+    for (int n = start; n <= end; n++) {
+        if (isPrime(n)) {
+            primes.push_back(n);
+        }
+    }
+
+    auto endTime = high_resolution_clock::now();
+
+    double executionTime =
+        duration<double, milli>(endTime - startTime).count();
+
+    cout << "\nPrime Numbers:\n";
+
+    for (int p : primes) {
+        cout << p << " ";
+    }
+
+    cout << "\n\nTotal Prime Numbers: "
+         << primes.size() << endl;
+
+    cout << "Sequential Execution Time: "
+         << executionTime << " ms\n";
+
+    return 0;
+}
 
