@@ -1,12 +1,13 @@
+
 #include <iostream>
 #include <vector>
 #include <chrono>
-#include <cmath>
 using namespace std;
 using namespace chrono;
 
-// Checks whether a number is prime
-bool isPrime(int n) {
+// Function to check whether a number is prime
+bool isPrime(long long n) {
+
     if (n < 2)
         return false;
 
@@ -16,7 +17,7 @@ bool isPrime(int n) {
     if (n % 2 == 0)
         return false;
 
-    for (int i = 3; i <= n / i; i += 2) {
+    for (long long i = 3; i <= n / i; i += 2) {
         if (n % i == 0)
             return false;
     }
@@ -25,7 +26,8 @@ bool isPrime(int n) {
 }
 
 int main() {
-    int start, end;
+
+    long long start, end;
 
     cout << "===== SEQUENTIAL PRIME NUMBER FINDER =====\n";
 
@@ -40,12 +42,13 @@ int main() {
         return 1;
     }
 
-    vector<int> primes;
+    vector<long long> primes;
 
     auto startTime = high_resolution_clock::now();
 
-    // Check every number sequentially
-    for (int n = start; n <= end; n++) {
+    // Check numbers one by one
+    for (long long n = start; n <= end; n++) {
+
         if (isPrime(n)) {
             primes.push_back(n);
         }
@@ -58,7 +61,7 @@ int main() {
 
     cout << "\nPrime Numbers:\n";
 
-    for (int p : primes) {
+    for (long long p : primes) {
         cout << p << " ";
     }
 
@@ -70,4 +73,3 @@ int main() {
 
     return 0;
 }
-
