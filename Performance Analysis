@@ -1,1 +1,158 @@
 
+import subprocess
+import re
+import csv
+
+INPUT_SIZES = [100000, 500000, 1000000, 5000000]
+THREAD_COUNTS = [2, 4, 8]
+
+results = []
+
+def run_program(command, input_data):
+    process = subprocess.run(
+        command,
+        input=input_data,
+        text=True,
+        capture_output=True
+    )
+
+    if process.returncode != 0:
+        raise RuntimeError(process.stderr or process.stdout)
+
+    output = process.stdout
+
+    count_match = re.search(
+        r"Total Prime Numbers:\s*(\d+)", output
+    )
+
+    time_match = re.search(
+        r"(?:Sequential|Parallel) Execution Time:\s*([\d.]+)",
+        output
+    )
+
+    if not count_match or not time_match:
+        raise RuntimeError("Could not read program output:\n" + output)
+
+    return int(count_match.group(1)), float(time_match.group(1))
+
+
+for size in INPUT_SIZES:
+
+    print("\nTesting range: 1 to", size)
+
+    sequential_count, sequential_time = run_program(
+        ["./sequential_program"],
+        f"1\n{size}\n"
+    )
+
+    print("Sequential:", sequential_time, "ms")
+
+    for threads in THREAD_COUNTS:
+
+        parallel_count, parallel_time = run_program(
+            ["./parallel_program"],
+            f"1\n{size}\n{threads}\n"
+        )
+
+        if sequential_count != parallel_count:
+            raise RuntimeError("Correctness verification FAILED!")
+
+        speedup = sequential_time / parallel_time
+
+        efficiency = speedup / threads * 100
+
+        results.append([
+            size,
+            threads,
+            sequential_count,
+            round(sequential_time, 4),
+            round(parallel_time, 4),
+            round(speedup, 4),
+            round(efficiency, 2)
+        ])
+
+        print(
+            f"{threads} threads: {parallel_time:.4f} ms | "
+            f"Speedup: {speedup:.2f} | "
+            f"Efficiency: {efficiency:.2f}% | "
+            "Correctness: PASS"
+        )
+
+
+with open("results/performance_results.csv",
+          "w", newline="") as file:
+
+    writer = csv.writer(file)
+
+    writer.writerow([
+        "Input Size",
+        "Threads",
+        "Prime Count",
+        "Sequential Time (ms)",
+        "Parallel Time (ms)",
+        "Speedup",
+        "Efficiency (%)"
+    ])
+
+    writer.writerows(results)
+
+print("\nBenchmark completed!")
+print("Results saved to results/performance_results.csv")
+**3.5 Generate a performance graph**
+
+import csv
+import matplotlib.pyplot as plt
+
+sizes = []
+sequential_times = {}
+parallel_times = {}
+
+with open("results/performance_results.csv") as file:
+    reader = csv.DictReader(file)
+
+    for row in reader:
+        size = int(row["Input Size"])
+        threads = int(row["Threads"])
+
+        if size not in sequential_times:
+            sequential_times[size] = float(
+                row["Sequential Time (ms)"
+                ]
+            )
+
+        parallel_times[(size, threads)] = float(
+            row["Parallel Time (ms)"]
+        )
+
+sizes = sorted(sequential_times.keys())
+
+plt.figure(figsize=(10, 6))
+
+plt.plot(
+    sizes,
+    [sequential_times[s] for s in sizes],
+    marker="o",
+    label="Sequential"
+)
+
+for threads in [2, 4, 8]:
+    plt.plot(
+        sizes,
+        [parallel_times[(s, threads)] for s in sizes],
+        marker="o",
+        label=f"{threads} Threads"
+    )
+
+plt.xlabel("Input Range (1 to N)")
+plt.ylabel("Execution Time (milliseconds)")
+plt.title("Sequential vs Parallel Prime Finder")
+plt.legend()
+plt.grid(True)
+
+plt.tight_layout()
+plt.savefig("results/performance_graph.png", dpi=300)
+
+plt.show()
+
+print("Graph saved successfully!")
+
