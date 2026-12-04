@@ -1,1 +1,168 @@
 
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <mpi.h>
+using namespace std;
+
+// Check whether a number is prime
+bool isPrime(long long n) {
+    if (n < 2)
+        return false;
+
+    if (n == 2)
+        return true;
+
+    if (n % 2 == 0)
+        return false;
+
+    for (long long i = 3; i <= n / i; i += 2) {
+        if (n % i == 0)
+            return false;
+    }
+
+    return true;
+}
+
+int main(int argc, char* argv[]) {
+
+    MPI_Init(&argc, &argv);
+
+    int rank, size;
+
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+
+    long long start = 0;
+    long long end = 0;
+
+    // Master takes input
+    if (rank == 0) {
+        cout << "===== DISTRIBUTED PRIME FINDER =====\n";
+
+        cout << "Enter starting number: ";
+        cin >> start;
+
+        cout << "Enter ending number: ";
+        cin >> end;
+
+        if (start < 0 || end < start ||
+            end > 2147483647LL) {
+            cout << "Invalid range! Use 0 to 2147483647.\n";
+            MPI_Abort(MPI_COMM_WORLD, 1);
+        }
+    }
+
+    // Broadcast input to all processes
+    MPI_Bcast(&start, 1, MPI_LONG_LONG,
+              0, MPI_COMM_WORLD);
+
+    MPI_Bcast(&end, 1, MPI_LONG_LONG,
+              0, MPI_COMM_WORLD);
+
+    long long totalNumbers = end - start + 1;
+
+    long long base = totalNumbers / size;
+    long long remainder = totalNumbers % size;
+
+    long long first =
+        start + rank * base + min((long long)rank, remainder);
+
+    long long chunk =
+        base + (rank < remainder ? 1 : 0);
+
+    long long last = first + chunk - 1;
+
+    vector<int> localPrimes;
+
+    MPI_Barrier(MPI_COMM_WORLD);
+
+    double startTime = MPI_Wtime();
+
+    // Every process checks its own range
+    for (long long n = first; n <= last; n++) {
+        if (isPrime(n)) {
+            localPrimes.push_back((int)n);
+        }
+    }
+
+    double localTime = MPI_Wtime() - startTime;
+
+    // Collect local result counts
+    int localCount = (int)localPrimes.size();
+
+    vector<int> counts(size);
+
+    MPI_Gather(
+        &localCount, 1, MPI_INT,
+        counts.data(), 1, MPI_INT,
+        0, MPI_COMM_WORLD
+    );
+
+    vector<int> displacements(size);
+    vector<int> allPrimes;
+
+    int totalCount = 0;
+
+    // Master calculates result positions
+    if (rank == 0) {
+        for (int i = 0; i < size; i++) {
+            displacements[i] = totalCount;
+            totalCount += counts[i];
+        }
+
+        allPrimes.resize(totalCount);
+    }
+
+    // Collect all prime numbers
+    MPI_Gatherv(
+        localPrimes.data(), localCount, MPI_INT,
+        rank == 0 ? allPrimes.data() : nullptr,
+        rank == 0 ? counts.data() : nullptr,
+        rank == 0 ? displacements.data() : nullptr,
+        MPI_INT, 0, MPI_COMM_WORLD
+    );
+
+    // Get maximum computation time across processes
+    double totalTime = 0;
+
+    MPI_Reduce(
+        &localTime, &totalTime,
+        1, MPI_DOUBLE, MPI_MAX,
+        0, MPI_COMM_WORLD
+    );
+
+    if (rank == 0) {
+
+        sort(allPrimes.begin(), allPrimes.end());
+
+        cout << "\nNumber of MPI Processes: "
+             << size << endl;
+
+        for (int i = 0; i < size; i++) {
+            cout << "Process " << i
+                 << " calculated "
+                 << counts[i] << " primes.\n";
+        }
+
+        cout << "\nPrime Numbers (first 30):\n";
+
+        for (size_t i = 0;
+             i < allPrimes.size() && i < 30; i++) {
+            cout << allPrimes[i] << " ";
+        }
+
+        if (allPrimes.size() > 30)
+            cout << "...";
+
+        cout << "\n\nTotal Prime Numbers: "
+             << allPrimes.size() << endl;
+
+        cout << "Distributed Execution Time: "
+             << totalTime * 1000 << " ms\n";
+    }
+
+    MPI_Finalize();
+
+    return 0;
+}
